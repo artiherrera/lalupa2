@@ -1,49 +1,22 @@
-import type { ParamsBusqueda } from "./contratos";
-import {
-  AMBITOS,
-  ORDENES,
-  ORDENES_GOBIERNO,
-  PROCEDIMIENTOS,
-} from "./fields";
-import { fmtMXN } from "./format";
+import { type ParamsBusqueda, condicionesDe } from "./contratos";
+import { criterios } from "./criterios";
+import { ORDENES } from "./fields";
 
 export interface FiltroDesc {
   label: string;
   value: string;
 }
 
-/** Describe en texto legible los parámetros de la consulta (para el informe). */
+/**
+ * Describe en texto legible los parámetros de la consulta (para el informe): una
+ * fila por condición de texto ("Institución: hacienda", "Título: limpieza") y por
+ * filtro, en el mismo orden que las etiquetas del buscador.
+ */
 export function describirConsulta(p: ParamsBusqueda): FiltroDesc[] {
-  const out: FiltroDesc[] = [
-    { label: "Término", value: p.q?.trim() || "(todos los contratos)" },
-    { label: "Buscar en", value: AMBITOS.find((a) => a.value === p.ambito)?.label ?? p.ambito },
-  ];
-  if (p.anios.length) out.push({ label: "Años", value: p.anios.slice().sort().join(", ") });
-  if (p.tiposContratacion.length) out.push({ label: "Tipo de contratación", value: p.tiposContratacion.join(", ") });
-  if (p.procedimientos.length) {
-    out.push({
-      label: "Procedimiento",
-      value: p.procedimientos.map((v) => PROCEDIMIENTOS.find((x) => x.value === v)?.label ?? v).join(", "),
-    });
-  }
-  if (p.estatus.length) out.push({ label: "Estatus", value: p.estatus.join(", ") });
-  if (p.ordenesGobierno.length) {
-    out.push({
-      label: "Orden de gobierno",
-      value: p.ordenesGobierno.map((v) => ORDENES_GOBIERNO.find((o) => o.value === v)?.label ?? v).join(", "),
-    });
-  }
-  if (p.caracteres.length) out.push({ label: "Carácter", value: p.caracteres.join(", ") });
-  if (p.importeMin != null || p.importeMax != null) {
-    const a = p.importeMin != null ? fmtMXN(p.importeMin) : "0";
-    const b = p.importeMax != null ? fmtMXN(p.importeMax) : "sin límite";
-    out.push({ label: "Importe", value: `${a} – ${b}` });
-  }
-  if (p.fundacionMin != null || p.fundacionMax != null) {
-    const a = p.fundacionMin != null ? String(p.fundacionMin) : "—";
-    const b = p.fundacionMax != null ? String(p.fundacionMax) : "—";
-    out.push({ label: "Año de fundación de la empresa", value: `${a} – ${b}` });
-  }
+  const out: FiltroDesc[] = condicionesDe(p).length
+    ? []
+    : [{ label: "Término", value: "(todos los contratos)" }];
+  for (const c of criterios(p)) out.push({ label: c.label, value: c.value });
   out.push({ label: "Ordenado por", value: ORDENES.find((o) => o.value === p.orden)?.label ?? p.orden });
   return out;
 }

@@ -28,13 +28,20 @@ const toNum = (v: string | string[] | undefined): number | null => {
 // `q` se pasa siempre como parámetro a SQL, así que no necesita sanitización,
 // pero los filtros sí se restringen a valores válidos.
 export function parseParams(sp: SearchParams): ParamsBusqueda {
-  const ambito = one(sp.ambito);
+  const ambitoSp = one(sp.ambito);
+  const ambito = (AMBITOS.some((a) => a.value === ambitoSp) ? ambitoSp : "todo") as Ambito;
   const orden = one(sp.orden);
   const pagina = parseInt(one(sp.pagina) ?? "0", 10);
   const mes = one(sp.mes);
+  // Las condiciones anteriores viajan como un parámetro por campo:
+  // ?institucion=hacienda&titulo=limpieza (ver hrefCon y BarraBusqueda).
+  const texto = (k: string) => (one(sp[k]) ?? "").trim().slice(0, 200);
   return {
-    q: (one(sp.q) ?? "").slice(0, 200),
-    ambito: (AMBITOS.some((a) => a.value === ambito) ? ambito : "todo") as Ambito,
+    q: (one(sp.q) ?? texto(ambito)).slice(0, 200),
+    ambito,
+    otras: AMBITOS.filter((a) => a.value !== ambito)
+      .map((a) => ({ ambito: a.value, q: texto(a.value) }))
+      .filter((c) => c.q),
     orden: (ORDENES.some((o) => o.value === orden) ? orden : "importe_desc") as Orden,
     pagina: Number.isFinite(pagina) && pagina > 0 ? pagina : 0,
     // "YYYY-MM" con mes 01-12; cualquier otra cosa se descarta.
@@ -54,14 +61,15 @@ export function parseParams(sp: SearchParams): ParamsBusqueda {
 
 type Override = Record<string, string | number | string[] | null | undefined>;
 
-// Construye una URL "/?…" partiendo de los params actuales y aplicando
-// sobreescrituras (por nombre de query param). Útil para paginación, orden,
-// drill-in en un proveedor/institución y quitar filtros.
-export function hrefCon(p: ParamsBusqueda, overrides: Override = {}): string {
+// Construye una URL "<base>?…" partiendo de los params actuales y aplicando
+// sobreescrituras (por nombre de query param). Útil para paginación, orden y
+// quitar filtros. `base` es la ruta: "/" o "/nuevos".
+export function hrefCon(p: ParamsBusqueda, overrides: Override = {}, base = "/"): string {
   const usp = new URLSearchParams();
   const set = (k: string, vals: string[]) => vals.forEach((v) => usp.append(k, v));
   if (p.q) usp.set("q", p.q);
   if (p.ambito !== "todo") usp.set("ambito", p.ambito);
+  for (const c of p.otras) if (c.ambito !== p.ambito && c.q) usp.set(c.ambito, c.q);
   if (p.orden !== "importe_desc") usp.set("orden", p.orden);
   if (p.pagina > 0) usp.set("pagina", String(p.pagina));
   if (p.mesAlta) usp.set("mes", p.mesAlta);
@@ -83,5 +91,5 @@ export function hrefCon(p: ParamsBusqueda, overrides: Override = {}): string {
     else usp.set(k, String(v));
   }
   const s = usp.toString();
-  return s ? `/?${s}` : "/";
+  return s ? `${base}?${s}` : base;
 }

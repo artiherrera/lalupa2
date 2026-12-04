@@ -84,6 +84,7 @@ export async function registrarBusqueda(
     const pais = h.get("cf-ipcountry");
 
     const filtros = {
+      condiciones: p.otras, // condiciones sobre otros campos, además de q/ambito
       anios: p.anios,
       tipos: p.tiposContratacion,
       procedimientos: p.procedimientos,

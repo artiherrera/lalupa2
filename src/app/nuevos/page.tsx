@@ -78,7 +78,7 @@ export default async function Nuevos({
         <SearchForm p={p} action="/nuevos" meses={meses} />
 
         <Suspense key={JSON.stringify(p)} fallback={<Cargando />}>
-          <Resultados p={p} />
+          <Resultados p={p} base="/nuevos" />
         </Suspense>
       </main>
 

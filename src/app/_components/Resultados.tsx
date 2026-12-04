@@ -3,6 +3,7 @@ import { buscar, type Grupo, type ParamsBusqueda, type PorProcedimiento } from "
 import { registrarBusqueda } from "@/lib/metricas";
 import { ANIOS_SOLO_EXCEPCION, AVISO_EXCEPCION, FAMILIAS_PROCEDIMIENTO, ORDENES, PROCEDIMIENTOS } from "@/lib/fields";
 import { fmtFecha, fmtMXN, fmtMXNCompacto, fmtNum } from "@/lib/format";
+import { conCondicion } from "@/lib/criterios";
 import { hrefCon } from "@/lib/searchParams";
 
 function Kpi({ label, value, title }: { label: string; value: string; title?: string }) {
@@ -22,12 +23,14 @@ function GrupoPanel({
   total,
   ambito,
   p,
+  base,
 }: {
   titulo: string;
   grupos: Grupo[];
   total: number;
   ambito: "proveedor" | "institucion";
   p: ParamsBusqueda;
+  base: string;
 }) {
   const max = Math.max(...grupos.map((g) => g.total), 1);
   return (
@@ -43,7 +46,7 @@ function GrupoPanel({
         {grupos.map((g, i) => (
           <li key={(g.clave ?? "") + i}>
             <Link
-              href={hrefCon(p, { ambito, q: g.clave, pagina: null })}
+              href={hrefCon(conCondicion(p, ambito, g.clave ?? ""), {}, base)}
               className="group relative flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/50"
             >
               <span className="w-5 shrink-0 text-right text-xs font-medium tabular-nums text-slate-400">{i + 1}</span>
@@ -118,12 +121,14 @@ function ProcedimientoPanel({
   total,
   p,
   aviso,
+  base,
 }: {
   filas: PorProcedimiento[];
   n: number;
   total: number;
   p: ParamsBusqueda;
   aviso: boolean;
+  base: string;
 }) {
   const filtrables = new Set<string>(PROCEDIMIENTOS.map((x) => x.value));
   return (
@@ -153,7 +158,7 @@ function ProcedimientoPanel({
             <li key={f.familia} className="flex items-center justify-between gap-4 py-2.5">
               {filtrables.has(f.familia) ? (
                 <Link
-                  href={hrefCon(p, { proc: [f.familia], pagina: null })}
+                  href={hrefCon(p, { proc: [f.familia], pagina: null }, base)}
                   className="group min-w-0"
                   title={`Ver solo ${fam.label.toLowerCase()}`}
                 >
@@ -188,7 +193,8 @@ const ESTATUS_COLOR: Record<string, string> = {
 const estatusClase = (s: string) =>
   ESTATUS_COLOR[s] ?? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400";
 
-export async function Resultados({ p }: { p: ParamsBusqueda }) {
+// `base` es la ruta donde se muestran ("/" o "/nuevos"): los enlaces se quedan ahí.
+export async function Resultados({ p, base = "/" }: { p: ParamsBusqueda; base?: string }) {
   let data;
   try {
     data = await buscar(p);
@@ -214,7 +220,7 @@ export async function Resultados({ p }: { p: ParamsBusqueda }) {
           </svg>
         </div>
         <p className="mt-4 text-lg font-semibold text-slate-700 dark:text-slate-200">Sin resultados</p>
-        <p className="mt-1 max-w-sm text-sm">No encontramos contratos con esos criterios. Prueba con otros términos, cambia el ámbito o quita filtros.</p>
+        <p className="mt-1 max-w-sm text-sm">No encontramos contratos con esos criterios. Quita alguna condición con su ✕ o prueba con otros términos.</p>
       </div>
     );
   }
@@ -281,14 +287,15 @@ export async function Resultados({ p }: { p: ParamsBusqueda }) {
           n={data.n}
           total={data.total}
           p={p}
+          base={base}
           aviso={data.porAnio.some((a) => a.anio != null && ANIOS_SOLO_EXCEPCION.includes(a.anio))}
         />
       )}
 
       {/* Proveedores e instituciones */}
       <section className="grid gap-5 lg:grid-cols-2">
-        <GrupoPanel titulo="Proveedores" grupos={data.proveedores} total={data.nProveedores} ambito="proveedor" p={p} />
-        <GrupoPanel titulo="Instituciones" grupos={data.instituciones} total={data.nInstituciones} ambito="institucion" p={p} />
+        <GrupoPanel titulo="Proveedores" grupos={data.proveedores} total={data.nProveedores} ambito="proveedor" p={p} base={base} />
+        <GrupoPanel titulo="Instituciones" grupos={data.instituciones} total={data.nInstituciones} ambito="institucion" p={p} base={base} />
       </section>
 
       {/* Contratos */}
@@ -301,7 +308,7 @@ export async function Resultados({ p }: { p: ParamsBusqueda }) {
             {ORDENES.map((o) => (
               <Link
                 key={o.value}
-                href={hrefCon(p, { orden: o.value, pagina: null })}
+                href={hrefCon(p, { orden: o.value, pagina: null }, base)}
                 className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                   p.orden === o.value
                     ? "bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white"
@@ -380,7 +387,7 @@ export async function Resultados({ p }: { p: ParamsBusqueda }) {
         <nav className="mt-6 flex items-center justify-between">
           {data.pagina > 0 ? (
             <Link
-              href={hrefCon(p, { pagina: data.pagina - 1 || null })}
+              href={hrefCon(p, { pagina: data.pagina - 1 || null }, base)}
               className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
             >
               ← Anterior
@@ -391,7 +398,7 @@ export async function Resultados({ p }: { p: ParamsBusqueda }) {
           <span className="text-sm text-slate-400">Página {data.pagina + 1}</span>
           {hayMas ? (
             <Link
-              href={hrefCon(p, { pagina: data.pagina + 1 })}
+              href={hrefCon(p, { pagina: data.pagina + 1 }, base)}
               className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
             >
               Siguiente →

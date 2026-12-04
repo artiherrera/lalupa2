@@ -29,6 +29,10 @@ export const AMBITOS: { value: Ambito; label: string; hint: string }[] = [
   },
 ];
 
+/** Nombre del campo en las etiquetas de la búsqueda y en el PDF ("Todo" se lee raro ahí). */
+export const etiquetaAmbito = (a: Ambito): string =>
+  a === "todo" ? "Palabras" : (AMBITOS.find((x) => x.value === a)?.label ?? a);
+
 export const ORDENES = [
   { value: "importe_desc", label: "Mayor importe" },
   { value: "importe_asc", label: "Menor importe" },

@@ -1,6 +1,6 @@
 import Form from "next/form";
+import Link from "next/link";
 import {
-  AMBITOS,
   ANIOS,
   CARACTERES,
   ESTATUS,
@@ -10,6 +10,9 @@ import {
   TIPOS_CONTRATACION,
 } from "@/lib/fields";
 import type { MesAlta, ParamsBusqueda } from "@/lib/contratos";
+import { criterios } from "@/lib/criterios";
+import { hrefCon } from "@/lib/searchParams";
+import { BarraBusqueda } from "./BarraBusqueda";
 
 function Facet({
   titulo,
@@ -69,6 +72,48 @@ function Operador({ ej, desc }: { ej: string; desc: string }) {
   );
 }
 
+// Etiquetas "Campo: valor ✕" con todo lo que está acotando la búsqueda. En /nuevos
+// el mes de alta siempre tiene valor (si se quita, vuelve el más reciente), así
+// que ahí no se muestra.
+function Etiquetas({ p, base }: { p: ParamsBusqueda; base: string }) {
+  const lista = criterios(p).filter((c) => !(base === "/nuevos" && c.quitar.mesAlta == null && p.mesAlta != null));
+  if (!lista.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 px-2 pt-3">
+      <span className="mr-0.5 text-xs font-medium text-slate-400">Buscando:</span>
+      {lista.map((c) => (
+        <span
+          key={c.label}
+          className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 py-0.5 pl-3 pr-1 text-sm text-indigo-950 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-100"
+        >
+          <span className="shrink-0 text-indigo-500 dark:text-indigo-400">{c.label}:</span>
+          <span className="truncate font-medium" title={c.value}>
+            {c.value}
+          </span>
+          <Link
+            href={hrefCon(c.quitar, {}, base)}
+            aria-label={`Quitar ${c.label}: ${c.value}`}
+            title="Quitar"
+            className="ml-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-indigo-400 transition-colors hover:bg-indigo-100 hover:text-indigo-700 dark:hover:bg-indigo-900 dark:hover:text-indigo-200"
+          >
+            <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="m6 6 8 8M14 6l-8 8" strokeLinecap="round" />
+            </svg>
+          </Link>
+        </span>
+      ))}
+      {lista.length > 1 && (
+        <Link
+          href={base}
+          className="ml-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+        >
+          Limpiar todo
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export function SearchForm({
   p,
   action = "/",
@@ -96,64 +141,11 @@ export function SearchForm({
       action={action}
       className="rounded-2xl border border-slate-200 bg-white p-2 shadow-lg shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none"
     >
-      {/* Barra principal */}
-      <div className="flex flex-col gap-2 md:flex-row md:items-stretch">
-        <div className="relative md:w-48">
-          <select
-            name="ambito"
-            defaultValue={p.ambito}
-            aria-label="Buscar en"
-            className="h-12 w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-4 pr-9 text-sm font-medium text-slate-700 outline-none transition-colors focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-          >
-            {AMBITOS.map((a) => (
-              <option key={a.value} value={a.value}>
-                {a.label}
-              </option>
-            ))}
-          </select>
-          <svg
-            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden
-          >
-            <path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-          </svg>
-        </div>
+      {/* Barra principal: edita la condición del campo elegido y conserva las demás */}
+      <BarraBusqueda key={hrefCon(p, {}, action)} ambito={p.ambito} q={p.q} otras={p.otras} />
 
-        <div className="relative flex-1">
-          <svg
-            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m21 21-4.3-4.3" strokeLinecap="round" />
-          </svg>
-          <input
-            name="q"
-            defaultValue={p.q}
-            autoFocus
-            placeholder='Buscar…  usa  OR · -excluir · "frase exacta"'
-            className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-12 pr-4 text-base outline-none transition-colors focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800"
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="h-12 shrink-0 rounded-xl bg-indigo-600 px-7 font-semibold text-white shadow-sm shadow-indigo-600/30 transition-colors hover:bg-indigo-500"
-        >
-          Buscar
-        </button>
-      </div>
-
-      <p className="px-2 pt-2 text-xs text-slate-400">
-        Indiferente a acentos · buscando en{" "}
-        <span className="font-medium text-slate-500">{AMBITOS.find((a) => a.value === p.ambito)?.hint}</span>
-      </p>
+      {/* Condiciones y filtros activos, cada uno con su ✕ */}
+      <Etiquetas p={p} base={action} />
 
       {/* Cómo buscar (operadores booleanos) */}
       <details className="group/ops mt-1">
@@ -182,6 +174,12 @@ export function SearchForm({
             <code className="rounded bg-white px-1.5 py-0.5 font-mono text-indigo-700 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-indigo-300 dark:ring-slate-700">
               &quot;equipo médico&quot; OR insumos -reactivos
             </code>
+          </p>
+          <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            <span className="font-semibold">Para combinar campos</span>, busca uno y luego cambia el campo y busca
+            el otro: se suman. P. ej. «hacienda» en Institución y después «limpieza» en Título. Cada condición
+            queda como etiqueta y se quita con su ✕. Un clic en un proveedor o una institución de los resultados
+            también se suma.
           </p>
         </div>
       </details>
@@ -303,9 +301,9 @@ export function SearchForm({
           >
             Aplicar filtros
           </button>
-          <a href="/" className="text-sm font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
+          <Link href={action} className="text-sm font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
             Limpiar todo
-          </a>
+          </Link>
         </div>
       </details>
     </Form>

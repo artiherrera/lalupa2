@@ -17,9 +17,19 @@ export interface Filtros {
   fundacionMax: number | null;
 }
 
+/** Una condición de texto: buscar `q` en el campo `ambito`. */
+export interface Condicion {
+  ambito: Ambito;
+  q: string;
+}
+
 export interface ParamsBusqueda extends Filtros {
+  // Condición que está en la barra de búsqueda (la última que se editó).
   q: string;
   ambito: Ambito;
+  // Condiciones anteriores sobre otros campos; se suman a la de la barra (Y).
+  // Una por campo: dentro de un campo ya se combinan palabras con OR, -, "…".
+  otras: Condicion[];
   orden: Orden;
   pagina: number; // base 0
   mesAlta: string | null; // "YYYY-MM": mes en que se agregó a la plataforma
@@ -178,18 +188,31 @@ function ftsCondicion(ambito: Ambito, idx: number): string {
   }
 }
 
+/**
+ * Todas las condiciones de texto activas, sin vacías: primero las anteriores y al
+ * final la de la barra. Un campo aparece una sola vez (gana la barra).
+ */
+export function condicionesDe(p: ParamsBusqueda): Condicion[] {
+  return [...p.otras.filter((c) => c.ambito !== p.ambito), { ambito: p.ambito, q: p.q }]
+    .map((c) => ({ ambito: c.ambito, q: c.q.trim() }))
+    .filter((c) => c.q);
+}
+
 // Construye el WHERE con condiciones parametrizadas (sin interpolar valores del
 // usuario en el SQL). Devuelve el texto y el arreglo de parámetros en orden.
 function construirWhere(p: ParamsBusqueda): { sql: string; params: unknown[] } {
   const conds: string[] = [];
   const params: unknown[] = [];
-  const termino = p.q.trim();
 
-  if (termino && p.ambito === "numero") {
-    conds.push(condicionNumero(termino, params));
-  } else if (termino) {
-    params.push(termino); // $1
-    conds.push(ftsCondicion(p.ambito, params.length));
+  // Cada condición de texto se suma con Y; cada campo usa su propio índice y
+  // PostgreSQL los cruza.
+  for (const c of condicionesDe(p)) {
+    if (c.ambito === "numero") {
+      conds.push(condicionNumero(c.q, params));
+    } else {
+      params.push(c.q);
+      conds.push(ftsCondicion(c.ambito, params.length));
+    }
   }
 
   const add = (sql: (i: number) => string, val: unknown) => {
@@ -230,7 +253,7 @@ function construirWhere(p: ParamsBusqueda): { sql: string; params: unknown[] } {
 /** ¿Hay algo que buscar? (término o al menos un filtro) */
 export function hayBusqueda(p: ParamsBusqueda): boolean {
   return Boolean(
-    p.q.trim() ||
+    condicionesDe(p).length ||
       p.anios.length ||
       p.tiposContratacion.length ||
       p.procedimientos.length ||
